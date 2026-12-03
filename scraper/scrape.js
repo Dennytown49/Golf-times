@@ -8,7 +8,7 @@
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { denverDate } from './common.js';
-import { scrapeDenver } from './denver.js';
+import { scrapeMemberSports } from './membersports.js';
 import { scrapeClubProphet } from './clubprophet.js';
 
 const DAYS = Number(process.env.DAYS || 7);
@@ -18,8 +18,26 @@ const SOURCES = [
     id: 'denver',
     name: 'City of Denver Golf',
     bookUrl: 'https://app.membersports.com/tee-times/3660/4711/0',
-    minAgeMinutes: 0,
-    run: (browser) => scrapeDenver(browser, DAYS),
+    run: (browser) =>
+      scrapeMemberSports(browser, { id: 'denver', url: 'https://app.membersports.com/tee-times/3660/4711/0', city: 'Denver' }, DAYS),
+  },
+  {
+    id: 'lakewood',
+    name: 'Lakewood (Fox Hollow, Homestead)',
+    bookUrl: 'https://app.membersports.com/tee-times/3807/4902/0',
+    run: (browser) =>
+      scrapeMemberSports(browser, { id: 'lakewood', url: 'https://app.membersports.com/tee-times/3807/4902/0', city: 'Lakewood' }, DAYS),
+  },
+  {
+    id: 'foothills',
+    name: 'Foothills Park & Rec (Foothills, Meadows)',
+    bookUrl: 'https://app.membersports.com/tee-times/3697/4758/0',
+    run: (browser) =>
+      scrapeMemberSports(
+        browser,
+        { id: 'foothills', url: 'https://app.membersports.com/tee-times/3697/4758/0', city: 'Denver (SW)', cityByCourse: { Meadows: 'Littleton' } },
+        DAYS,
+      ),
   },
   {
     id: 'westminster',

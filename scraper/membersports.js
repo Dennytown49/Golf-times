@@ -1,14 +1,12 @@
-// City of Denver Golf — MemberSports public tee sheet.
+// MemberSports public tee sheets (City of Denver, Lakewood, Foothills PRD, ...).
 // Opens the public booking page like a visitor, steps forward one day at a time
 // with the page's own "next day" arrow, and reads each tee-time card's label, e.g.
 // "10:00 AM, City Park, 1 to 3 players, 18 holes only, walking only, $57.00".
 import { toMinutes, sleep, USER_AGENT } from './common.js';
 
-const URL = 'https://app.membersports.com/tee-times/3660/4711/0';
-export const BOOK_URL = 'https://app.membersports.com/tee-times/3660/4711/0';
 
 // Map MemberSports names to a course + start. Back-nine starts are still 18-hole rounds.
-function parseLabel(label) {
+function parseLabel(label, city) {
   const parts = label.split(',').map((s) => s.trim());
   if (parts.length < 4) return null; // booked slot: label is just the time
   const mins = toMinutes(parts[0]);
@@ -23,7 +21,7 @@ function parseLabel(label) {
   const course = rawName.replace(/\s*Back Nine$/i, '').trim();
   return {
     course,
-    city: 'Denver',
+    city,
     mins,
     minPlayers,
     spots: maxPlayers,
@@ -54,12 +52,13 @@ function headerToIso(h) {
   return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
 }
 
-export async function scrapeDenver(browser, days) {
+/** site: { id, url, city, cityByCourse?: { [courseName]: city } } */
+export async function scrapeMemberSports(browser, site, days) {
   const context = await browser.newContext({ userAgent: USER_AGENT, timezoneId: 'America/Denver' });
   const page = await context.newPage();
   const times = [];
   try {
-    await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.goto(site.url, { waitUntil: 'domcontentloaded', timeout: 60000 });
     for (let d = 0; d < days; d++) {
       if (d > 0) {
         const before = await page.$eval('input.mat-datepicker-input', (e) => e.value);
@@ -73,8 +72,10 @@ export async function scrapeDenver(browser, days) {
       const { header, labels } = await readDay(page);
       const date = headerToIso(header);
       for (const l of labels) {
-        const t = parseLabel(l);
-        if (t) times.push({ date, ...t, source: 'denver', bookUrl: BOOK_URL });
+        const t = parseLabel(l, site.city);
+        if (!t) continue;
+        const city = Object.entries(site.cityByCourse || {}).find(([k]) => t.course.startsWith(k))?.[1];
+        times.push({ date, ...t, city: city || t.city, source: site.id, bookUrl: site.url });
       }
     }
   } finally {
