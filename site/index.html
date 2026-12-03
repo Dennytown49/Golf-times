@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front Range Tee Times</title>
+<style>
+  :root {
+    --bg: #f6f7f4; --card: #fff; --ink: #1d2420; --muted: #66706a; --line: #e2e5df;
+    --green: #2f6b45; --green-soft: #e6f0e9; --warn: #9a5b00; --warn-soft: #fdf1dc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 24px 8px; display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  h1 { font-size: 22px; margin: 0; }
+  .updated { color: var(--muted); font-size: 13px; }
+  .updated.stale { color: var(--warn); font-weight: 600; }
+  .wrap { display: grid; grid-template-columns: 270px 1fr; gap: 20px; padding: 8px 24px 32px; }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; padding: 8px 12px 24px; } header { padding: 14px 12px 6px; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; align-self: start; }
+  .panel h3 { margin: 14px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .panel h3:first-child { margin-top: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; color: var(--ink); }
+  .chip.on { background: var(--green); color: #fff; border-color: var(--green); }
+  label.row { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 3px 0; cursor: pointer; }
+  .wrap > * { min-width: 0; }
+  details summary { cursor: pointer; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary h3::after { content: ' ▸'; }
+  details[open] summary h3::after { content: ' ▾'; }
+  .row-actions { font-size: 12px; margin-bottom: 4px; }
+  .row-actions a { color: var(--green); cursor: pointer; margin-right: 10px; }
+  input[type=range] { width: 100%; accent-color: var(--green); }
+  .rangeval { font-size: 13px; color: var(--muted); }
+  .summary { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+  .summary b { font-size: 17px; }
+  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .toggle button { border: 0; background: #fff; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+  .toggle button.on { background: var(--green-soft); color: var(--green); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); background: #fafbf9; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.time { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.price { font-variant-numeric: tabular-nums; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .spots { display: inline-block; text-align: center; padding: 1px 7px; border-radius: 6px; background: var(--green-soft); color: var(--green); font-weight: 600; font-size: 13px; white-space: nowrap; }
+  .book { background: var(--green); color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .group { margin: 18px 0 6px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
+  .group:first-child { margin-top: 0; }
+  .status .item { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 4px 0; }
+  .status a { color: inherit; }
+  .ok { color: var(--green); white-space: nowrap; } .bad { color: var(--warn); text-align: right; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); background: var(--card); border: 1px dashed var(--line); border-radius: 10px; }
+  @media (max-width: 600px) { th.h-holes, td.h-holes { display: none; } td, th { padding: 8px 6px; } .book { padding: 6px 8px; } td.time { font-size: 14px; } th { font-size: 11px; } }
+  details { margin-top: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⛳ Front Range Tee Times</h1>
+  <span class="updated" id="updated">Loading…</span>
+</header>
+
+<div class="wrap">
+  <aside class="panel">
+    <h3>Date</h3>
+    <div class="chips" id="dates"></div>
+
+    <h3>Tee time</h3>
+    <input type="range" id="earliest" min="5" max="19" value="5">
+    <input type="range" id="latest" min="5" max="20" value="20">
+    <div class="rangeval"><span id="earliestLbl"></span> – <span id="latestLbl"></span></div>
+
+    <h3>Players</h3>
+    <div class="chips" id="players"></div>
+
+    <h3>Holes</h3>
+    <div class="chips" id="holes"></div>
+
+    <h3>Max price per player</h3>
+    <input type="range" id="price" min="10" max="150" step="5" value="150">
+    <div class="rangeval">Up to $<span id="priceLbl"></span></div>
+
+    <details id="courseBox">
+      <summary><h3>Courses <span id="courseCount" class="sub"></span></h3></summary>
+      <div class="row-actions"><a id="allCourses">All</a><a id="noCourses">None</a><a id="no9">Hide 9-hole/par-3</a></div>
+      <div id="courses"></div>
+    </details>
+
+    <div class="status">
+      <h3>Sources</h3>
+      <div id="srcStatus"></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="summary">
+      <div><b id="count"></b> <span class="sub">open tee times match</span></div>
+      <div class="toggle">
+        <button id="byTime" class="on">By time</button>
+        <button id="byCourse">By course</button>
+      </div>
+    </div>
+    <div id="results"></div>
+  </main>
+</div>
+
+<script>
+const fmt = (m) => { const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0');
+  return `${((h + 11) % 12) + 1}:${mm} ${h < 12 ? 'AM' : 'PM'}`; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} hr ago` : `${Math.round(m / 1440)} days ago`; };
+const denverNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver',
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, mins: Number(p.hour) * 60 + Number(p.minute) }; };
+const dayLabel = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' });
+
+const saved = JSON.parse(localStorage.getItem('teeFilters') || '{}');
+const state = { date: null, players: saved.players ?? 2, holes: saved.holes ?? 'Any', earliest: saved.earliest ?? 5,
+  latest: saved.latest ?? 20, price: saved.price ?? 150, hidden: new Set(saved.hidden || []), view: saved.view || 'time' };
+const save = () => localStorage.setItem('teeFilters', JSON.stringify({ ...state, hidden: [...state.hidden], date: undefined }));
+let DATA = { times: [], sources: [] };
+
+function chips(el, opts, key, label = (o) => o) {
+  el.innerHTML = '';
+  for (const o of opts) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (state[key] === o ? ' on' : '');
+    b.textContent = label(o);
+    b.onclick = () => { state[key] = o; save(); render(); };
+    el.appendChild(b);
+  }
+}
+
+function visibleTimes() {
+  const now = denverNow();
+  return DATA.times.filter((t) => !(t.date === now.date && t.mins < now.mins));
+}
+
+function render() {
+  const all = visibleTimes();
+  const dates = [...new Set(all.map((t) => t.date))].sort();
+  if (!dates.includes(state.date)) state.date = dates[0] ?? null;
+  chips(document.getElementById('dates'), dates, 'date', dayLabel);
+  chips(document.getElementById('players'), [1, 2, 3, 4], 'players');
+  chips(document.getElementById('holes'), ['Any', 9, 18], 'holes');
+  earliest.value = state.earliest; latest.value = state.latest; price.value = state.price;
+  earliestLbl.textContent = fmt(state.earliest * 60); latestLbl.textContent = fmt(state.latest * 60);
+  priceLbl.textContent = state.price >= 150 ? '150+' : state.price;
+
+  // Course list (built from the data, remembers what you unchecked)
+  const courses = [...new Map(all.map((t) => [t.course, t.city])).entries()].sort((a, b) => a[1].localeCompare(b[1]) || a[0].localeCompare(b[0]));
+  courseCount.textContent = `(${courses.filter(([c]) => !state.hidden.has(c)).length} of ${courses.length})`;
+  document.getElementById('courses').innerHTML = courses.map(([c, city]) =>
+    `<label class="row"><input type="checkbox" ${state.hidden.has(c) ? '' : 'checked'} data-c="${esc(c)}"> ${esc(c)} <span class="sub">${esc(city)}</span></label>`).join('');
+
+  const hits = all.filter((t) => t.date === state.date
+    && t.spots >= state.players && (t.minPlayers == null || t.minPlayers <= state.players)
+    && t.mins >= state.earliest * 60 && t.mins <= state.latest * 60
+    && (state.price >= 150 || t.price == null || t.price <= state.price)
+    && (state.holes === 'Any' || t.holes === state.holes)
+    && !state.hidden.has(t.course));
+  count.textContent = hits.length;
+
+  const head = `<tr><th>Time</th><th>Course</th><th class="h-holes">Holes</th><th>Players</th><th>Price</th><th></th></tr>`;
+  const row = (t) => `<tr><td class="time">${fmt(t.mins)}</td>
+    <td>${esc(t.course)}<div class="sub">${esc(t.city)}${t.note ? ' · ' + esc(t.note) : ''}</div></td>
+    <td class="h-holes">${t.holes ?? '—'}</td>
+    <td><span class="spots">${t.minPlayers && t.minPlayers !== t.spots ? `${t.minPlayers}–${t.spots}` : t.spots}</span></td>
+    <td class="price">${t.price != null ? '$' + Math.round(t.price) : '—'}</td>
+    <td><a class="book" href="${esc(t.bookUrl)}" target="_blank" rel="noopener">Book ↗</a></td></tr>`;
+
+  if (!DATA.times.length) results.innerHTML = `<div class="empty">No tee time data yet. The first check may still be running.</div>`;
+  else if (!hits.length) results.innerHTML = `<div class="empty">No open times match. Try another day, a wider time window, or fewer players.</div>`;
+  else if (state.view === 'time') results.innerHTML = `<table>${head}${hits.map(row).join('')}</table>`;
+  else {
+    const by = {};
+    for (const t of hits) (by[t.course] ||= []).push(t);
+    results.innerHTML = Object.entries(by).sort().map(([name, ts]) =>
+      `<div class="group">${esc(name)} <span class="sub">${esc(ts[0].city)} · ${ts.length} times</span></div><table>${head}${ts.map(row).join('')}</table>`).join('');
+  }
+  byTime.className = state.view === 'time' ? 'on' : ''; byCourse.className = state.view === 'course' ? 'on' : '';
+
+  srcStatus.innerHTML = DATA.sources.map((s) => {
+    if (s.linkOnly) return `<div class="item"><a href="${esc(s.bookUrl)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a><span class="sub">${esc(s.note)}</span></div>`;
+    if (s.ok) return `<div class="item"><span>${esc(s.name)}</span><span class="ok">✓ ${ago(s.lastSuccess)}</span></div>`;
+    return `<div class="item"><a href="${esc(s.bookUrl)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>
+      <span class="bad" title="${esc(s.error)}">⚠ couldn't check${s.lastSuccess ? `; showing results from ${ago(s.lastSuccess)}` : ''}</span></div>`;
+  }).join('');
+}
+
+document.getElementById('courses').onchange = (e) => { const n = e.target.dataset.c;
+  e.target.checked ? state.hidden.delete(n) : state.hidden.add(n); save(); render(); };
+allCourses.onclick = () => { state.hidden.clear(); save(); render(); };
+noCourses.onclick = () => { for (const t of DATA.times) state.hidden.add(t.course); save(); render(); };
+no9.onclick = () => { for (const t of DATA.times) if (t.holes === 9) state.hidden.add(t.course); save(); render(); };
+earliest.oninput = (e) => { state.earliest = Math.min(+e.target.value, state.latest); save(); render(); };
+latest.oninput = (e) => { state.latest = Math.max(+e.target.value, state.earliest); save(); render(); };
+price.oninput = (e) => { state.price = +e.target.value; save(); render(); };
+byTime.onclick = () => { state.view = 'time'; save(); render(); };
+byCourse.onclick = () => { state.view = 'course'; save(); render(); };
+
+async function load() {
+  try {
+    const r = await fetch('data/teetimes.json?ts=' + Date.now());
+    DATA = await r.json();
+    const mins = (Date.now() - Date.parse(DATA.generatedAt)) / 60000;
+    updated.textContent = `Last checked ${ago(DATA.generatedAt)} · updates about every 15 min, 5 AM–9 PM`;
+    updated.className = 'updated' + (mins > 90 ? ' stale' : '');
+  } catch {
+    updated.textContent = "Couldn't load tee time data";
+    updated.className = 'updated stale';
+  }
+  render();
+}
+courseBox.open = !matchMedia('(max-width: 800px)').matches;
+load();
+setInterval(load, 5 * 60000);
+</script>
+</body>
+</html>

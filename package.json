@@ -1,0 +1,11 @@
+{
+  "name": "golf-times",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scrape": "node scraper/scrape.js"
+  },
+  "dependencies": {
+    "playwright": "^1.63.0"
+  }
+}
