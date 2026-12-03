@@ -200,7 +200,7 @@ function render() {
   srcStatus.innerHTML =
     `<details${matchMedia('(max-width: 800px)').matches ? '' : ' open'}><summary class="sub">✓ ${ok.length} checked automatically</summary>` +
       ok.map((s) => `<div class="item"><span>${esc(s.name)}</span><span class="ok">${ago(s.lastSuccess)}</span></div>`).join('') + `</details>` +
-    (bad.length ? `<details open><summary class="sub">⚠ ${bad.length} couldn't be checked: tap to open</summary>` +
+    (bad.length ? `<details${matchMedia('(max-width: 800px)').matches ? '' : ' open'}><summary class="sub">⚠ ${bad.length} couldn't be checked</summary>` +
       bad.map((s) => `<div class="item">${link(s)}<span class="bad" title="${esc(s.error)}">${s.lastSuccess ? `showing results from ${ago(s.lastSuccess)}` : 'blocked by site'}</span></div>`).join('') + `</details>` : '') +
     (manual.length ? `<details><summary class="sub">${manual.length} more courses to check yourself</summary>` +
       manual.map((s) => `<div class="item">${link(s)}<span class="sub">${esc(s.note || '')}</span></div>`).join('') + `</details>` : '');
