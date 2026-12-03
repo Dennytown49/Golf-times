@@ -65,35 +65,50 @@ const prevTimes = (id) => (previous?.times || []).filter((t) => t.source === id)
 const today = denverDate(0);
 const only = process.env.ONLY?.split(',');
 
+const CONCURRENCY = Number(process.env.CONCURRENCY || 4);
+const PER_SOURCE_TIMEOUT_MS = 4 * 60000; // one slow site can't hold up the whole run
+
 const browser = await chromium.launch();
-const sources = [];
 let times = [];
 
-for (const src of SOURCES) {
-  if (only && !only.includes(src.id)) continue;
+async function runSource(src) {
   const prev = prevStatus(src.id);
   const ageMin = prev?.lastSuccess ? (Date.now() - Date.parse(prev.lastSuccess)) / 60000 : Infinity;
   const status = { id: src.id, name: src.name, bookUrl: src.bookUrl };
 
-  if (ageMin < src.minAgeMinutes) {
-    Object.assign(status, { ok: true, lastSuccess: prev.lastSuccess, reused: true });
+  if (ageMin < (src.minAgeMinutes || 0)) {
     times.push(...prevTimes(src.id));
-  } else {
-    const t0 = Date.now();
-    try {
-      const found = await src.run(browser);
-      Object.assign(status, { ok: true, lastSuccess: new Date().toISOString() });
-      times.push(...found);
-      console.log(`${src.id}: ${found.length} open times in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-    } catch (e) {
-      const msg = e.message.split('\n')[0];
-      Object.assign(status, { ok: false, error: msg, lastSuccess: prev?.lastSuccess || null });
-      times.push(...prevTimes(src.id)); // last good data, flagged by lastSuccess
-      console.log(`${src.id}: FAILED — ${msg}`);
-    }
+    return Object.assign(status, { ok: true, lastSuccess: prev.lastSuccess, reused: true });
   }
-  sources.push(status);
+  const t0 = Date.now();
+  try {
+    const found = await Promise.race([
+      src.run(browser),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Timed out')), PER_SOURCE_TIMEOUT_MS)),
+    ]);
+    times.push(...found);
+    console.log(`${src.id}: ${found.length} open times in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    return Object.assign(status, { ok: true, lastSuccess: new Date().toISOString() });
+  } catch (e) {
+    const msg = e.message.split('\n')[0];
+    times.push(...prevTimes(src.id)); // last good data, flagged by lastSuccess
+    console.log(`${src.id}: FAILED — ${msg}`);
+    return Object.assign(status, { ok: false, error: msg, lastSuccess: prev?.lastSuccess || null });
+  }
 }
+
+// Simple worker pool so several sites load at once.
+const queue = SOURCES.filter((s) => !only || only.includes(s.id));
+const sources = new Array(queue.length);
+let next = 0;
+await Promise.all(
+  Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
+    while (next < queue.length) {
+      const i = next++;
+      sources[i] = await runSource(queue[i]);
+    }
+  }),
+);
 await browser.close();
 
 times = times
