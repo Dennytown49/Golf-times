@@ -10,57 +10,76 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { denverDate } from './common.js';
 import { scrapeMemberSports } from './membersports.js';
 import { scrapeClubProphet } from './clubprophet.js';
+import { scrapeTeeItUp } from './teeitup.js';
+import { scrapeChronogolf } from './chronogolf.js';
+import { scrapeQuick18 } from './quick18.js';
+import { scrapeClubCaddie } from './clubcaddie.js';
 
 const DAYS = Number(process.env.DAYS || 7);
+const HOURLY = 55; // minutes; for sites with bot protection, so we don't hammer them
+
+const memberSports = (id, name, path, city, extra = {}) => ({
+  id, name, bookUrl: `https://app.membersports.com/tee-times/${path}/0`,
+  run: (b) => scrapeMemberSports(b, { id, url: `https://app.membersports.com/tee-times/${path}/0`, city, ...extra }, DAYS),
+});
+const clubProphet = (id, name, host, city, defaultCourse) => {
+  const url = `https://${host}/onlineresweb/search-teetime?TeeOffTimeMin=0&TeeOffTimeMax=23`;
+  return { id, name, bookUrl: url, minAgeMinutes: HOURLY, run: (b) => scrapeClubProphet(b, { id, host, city, defaultCourse }, dates()) };
+};
+const teeItUp = (id, name, host, city, minAgeMinutes = 0) => ({
+  id, name, bookUrl: `https://${host}/`, minAgeMinutes, run: (b) => scrapeTeeItUp(b, { id, host, city }, dates()),
+});
+const chronogolf = (id, name, slug, city) => ({
+  id, name, bookUrl: `https://www.chronogolf.com/club/${slug}`, run: (b) => scrapeChronogolf(b, { id, slug, label: name, city }, dates()),
+});
 
 const SOURCES = [
+  // MemberSports
+  memberSports('denver', 'City of Denver Golf', '3660/4711', 'Denver'),
+  memberSports('lakewood', 'Lakewood (Fox Hollow, Homestead)', '3807/4902', 'Lakewood'),
+  memberSports('foothills', 'Foothills Park & Rec (Foothills, Meadows)', '3697/4758', 'Denver (SW)', { cityByCourse: { Meadows: 'Littleton' } }),
+  // Club Prophet (Cloudflare-protected; checked at most hourly)
+  clubProphet('westminster', 'Golf Westminster (Legacy Ridge, Walnut Creek)', 'cityofwestminster.cps.golf', 'Westminster', 'Golf Westminster'),
+  clubProphet('indiantree', 'Indian Tree', 'indiantree.cps.golf', 'Arvada', 'Indian Tree'),
+  clubProphet('westwoods', 'West Woods', 'westwoodsarvada.cps.golf', 'Arvada', 'West Woods'),
+  clubProphet('gvr', 'Green Valley Ranch', 'greenvalleyranch.cps.golf', 'Denver', 'Green Valley Ranch'),
+  clubProphet('fossiltrace', 'Fossil Trace', 'fossiltrace.cps.golf', 'Golden', 'Fossil Trace'),
+  // TeeItUp (GolfNow's course-direct booking)
+  teeItUp('riverdale', 'Riverdale (Dunes, Knolls)', 'riverdale.book.teeitup.golf', 'Brighton'),
+  teeItUp('commonground', 'CommonGround', 'commonground-golf-course.book.teeitup.com', 'Aurora', HOURLY),
+  teeItUp('murphycreek', 'Murphy Creek', 'murphy-creek-golf-course.book.teeitup.com', 'Aurora', HOURLY),
+  teeItUp('brokentee', 'Broken Tee', 'broken-tee-golf-course.book.teeitup.com', 'Englewood', HOURLY),
+  teeItUp('hylandhills', 'Hyland Hills', 'hyland-hills-blue-course.book.teeitup.com', 'Westminster', HOURLY),
+  teeItUp('omni', 'Omni Interlocken', 'omni-interlocken-resort-golf-club.book.teeitup.com', 'Broomfield', HOURLY),
+  teeItUp('toddcreek', 'Todd Creek', 'tcgc.book.teeitup.com', 'Thornton', HOURLY),
+  // Chronogolf (South Suburban)
+  chronogolf('littleton', 'Littleton Golf & Tennis', 'littleton-golf-tennis-club', 'Littleton'),
+  chronogolf('lonetree', 'Lone Tree', 'lone-tree-golf-club-hotel', 'Lone Tree'),
+  chronogolf('southsuburban', 'South Suburban', 'south-suburban-golf-club', 'Centennial'),
+  chronogolf('familysports', 'Family Sports', 'family-sports-golf-course', 'Centennial'),
+  // Quick18 / Club Caddie
   {
-    id: 'denver',
-    name: 'City of Denver Golf',
-    bookUrl: 'https://app.membersports.com/tee-times/3660/4711/0',
-    run: (browser) =>
-      scrapeMemberSports(browser, { id: 'denver', url: 'https://app.membersports.com/tee-times/3660/4711/0', city: 'Denver' }, DAYS),
+    id: 'thorncreek', name: 'Thorncreek', bookUrl: 'https://thorncreek.quick18.com/teetimes/searchmatrix',
+    run: (b) => scrapeQuick18(b, { id: 'thorncreek', host: 'thorncreek.quick18.com', city: 'Thornton' }, dates()),
   },
   {
-    id: 'lakewood',
-    name: 'Lakewood (Fox Hollow, Homestead)',
-    bookUrl: 'https://app.membersports.com/tee-times/3807/4902/0',
-    run: (browser) =>
-      scrapeMemberSports(browser, { id: 'lakewood', url: 'https://app.membersports.com/tee-times/3807/4902/0', city: 'Lakewood' }, DAYS),
-  },
-  {
-    id: 'foothills',
-    name: 'Foothills Park & Rec (Foothills, Meadows)',
-    bookUrl: 'https://app.membersports.com/tee-times/3697/4758/0',
-    run: (browser) =>
-      scrapeMemberSports(
-        browser,
-        { id: 'foothills', url: 'https://app.membersports.com/tee-times/3697/4758/0', city: 'Denver (SW)', cityByCourse: { Meadows: 'Littleton' } },
-        DAYS,
-      ),
-  },
-  {
-    id: 'westminster',
-    name: 'Golf Westminster',
-    bookUrl: 'https://cityofwestminster.cps.golf/onlineresweb/search-teetime?TeeOffTimeMin=0&TeeOffTimeMax=23',
-    minAgeMinutes: 55, // bot-protected site: check at most hourly
-    run: (browser) =>
-      scrapeClubProphet(browser, { id: 'westminster', host: 'cityofwestminster.cps.golf', city: 'Westminster', defaultCourse: 'Golf Westminster' }, dates()),
-  },
-  {
-    id: 'indiantree',
-    name: 'Indian Tree (Apex)',
-    bookUrl: 'https://indiantree.cps.golf/onlineresweb/search-teetime?TeeOffTimeMin=0&TeeOffTimeMax=23',
-    minAgeMinutes: 55,
-    run: (browser) =>
-      scrapeClubProphet(browser, { id: 'indiantree', host: 'indiantree.cps.golf', city: 'Arvada', defaultCourse: 'Indian Tree' }, dates()),
+    id: 'applewood', name: 'Applewood', bookUrl: 'https://apimanager-cc11.clubcaddie.com/webapi/view/hbfdabab',
+    run: (b) => scrapeClubCaddie(b, { id: 'applewood', host: 'apimanager-cc11.clubcaddie.com', key: 'hbfdabab', course: 'Applewood', city: 'Golden' }, dates()),
   },
 ];
 
-// Courses we can't read yet: shown on the dashboard as links.
+// Public courses within ~25 miles of 80212 we can't read automatically yet: shown as links.
 const LINK_ONLY = [
-  { id: 'westwoods', name: 'West Woods (Arvada)', bookUrl: 'https://www.westwoodsgolf.com/teetimes', note: 'Not checked yet: open the site' },
-  { id: 'lakearbor', name: 'Lake Arbor (Arvada)', bookUrl: 'tel:+17208987360', note: 'May be closed: call (720) 898-7360' },
+  { id: 'lakearbor', name: 'Lake Arbor (Arvada)', bookUrl: 'tel:+17208987360', note: 'Call (720) 898-7360' },
+  { id: 'flatirons', name: 'Flatirons (Boulder)', bookUrl: 'https://www.chronogolf.com/club/flatirons-golf-course', note: 'No online times found' },
+  { id: 'aurora', name: 'Aurora city courses (Aurora Hills, Saddle Rock, Meadow Hills, Springhill)', bookUrl: 'https://www.auroragov.org/', note: 'Search "golf" on the city site' },
+  { id: 'heatherridge', name: 'Heather Ridge (Aurora)', bookUrl: 'https://www.golfclubatheatherridge.net/book-a-tee-time/', note: 'Open the site' },
+  { id: 'raccooncreek', name: 'Raccoon Creek (Littleton)', bookUrl: 'https://www.raccooncreek.com/tee-times/', note: 'Open the site' },
+  { id: 'arrowhead', name: 'Arrowhead (Littleton)', bookUrl: 'https://arcisgolf.com/clubs/arrowhead-golf-club/book-a-tee-time', note: 'Open the site' },
+  { id: 'indianpeaks', name: 'Indian Peaks (Lafayette)', bookUrl: 'https://indianpeaksgolf.com/golf-tee-times/', note: 'Open the site' },
+  { id: 'broadlands', name: 'The Broadlands (Broomfield)', bookUrl: 'https://www.thebroadlandsgc.com/tee-times', note: 'Open the site' },
+  { id: 'duhighlands', name: 'DU Golf Club at Highlands Ranch', bookUrl: 'https://golf.teeitup.com/900904', note: 'Open the site' },
+  { id: 'golfnow', name: 'GolfNow Hot Deals', bookUrl: 'https://www.golfnow.com/', note: 'Discounted resale times' },
 ];
 
 function dates() {

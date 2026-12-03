@@ -19,3 +19,13 @@ export function denverDate(offset = 0) {
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export class BlockedError extends Error {}
+
+/** If the page is a bot-check interstitial, give it a few seconds to clear on its own; otherwise give up. */
+export async function failIfBotCheck(page, waitMs = 15000) {
+  const isCheck = async () => /just a moment|attention required|access denied|security verification/i.test(await page.title().catch(() => ''));
+  if (!(await isCheck())) return;
+  await page.waitForFunction(() => !/just a moment|security verification/i.test(document.title), null, { timeout: waitMs }).catch(() => {});
+  if (await isCheck()) throw new BlockedError("Site's bot check blocked the automatic check");
+}

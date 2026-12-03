@@ -7,12 +7,21 @@ automatically by GitHub Actions and published with GitHub Pages.
 
 ## What it checks
 
-| Source | Courses | How often |
+Public courses within about 25 miles of 80212.
+
+| Booking system | Courses | How often |
 |---|---|---|
-| City of Denver Golf (MemberSports) | City Park, Wellshire, Kennedy, Overland Park, Willis Case, Harvard Gulch | Every run |
-| Golf Westminster (Club Prophet) | Legacy Ridge, Walnut Creek | At most hourly |
-| Indian Tree / Apex (Club Prophet) | Indian Tree | At most hourly |
-| West Woods, Lake Arbor | — | Link only, for now |
+| MemberSports | Denver (City Park, Wellshire, Kennedy, Overland Park, Willis Case, Harvard Gulch), Lakewood (Fox Hollow, Homestead), Foothills PRD (Foothills, Meadows) | Every run |
+| TeeItUp | Riverdale Dunes & Knolls | Every run |
+| TeeItUp (Cloudflare-protected) | CommonGround, Murphy Creek, Broken Tee, Hyland Hills, Omni Interlocken, Todd Creek | At most hourly |
+| Club Prophet (Cloudflare-protected) | Legacy Ridge, Walnut Creek, Indian Tree, West Woods, Green Valley Ranch, Fossil Trace | At most hourly |
+| Chronogolf | Littleton G&T, Lone Tree, South Suburban, Family Sports | Every run |
+| Quick18 | Thorncreek | Every run |
+| Club Caddie | Applewood | Every run |
+| Link only | Lake Arbor, Flatirons, Aurora city courses, Heather Ridge, Raccoon Creek, Arrowhead, Indian Peaks, Broadlands, DU Highlands Ranch, GolfNow Hot Deals | — |
+
+GolfNow itself isn't scraped: its terms of use forbid automated collection, and most courses
+it lists are covered above through their own booking pages.
 
 Each source is read by opening its public booking page in a headless browser,
 the same way a visitor would. If a site's bot protection blocks the check, the

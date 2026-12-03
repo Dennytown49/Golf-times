@@ -49,6 +49,8 @@
   .book { background: var(--green); color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; white-space: nowrap; }
   .group { margin: 18px 0 6px; font-weight: 700; display: flex; gap: 8px; align-items: baseline; }
   .group:first-child { margin-top: 0; }
+  .status details { margin-top: 6px; }
+  .status summary { padding: 3px 0; }
   .status .item { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 4px 0; }
   .status a { color: inherit; }
   .ok { color: var(--green); white-space: nowrap; } .bad { color: var(--warn); text-align: right; }
@@ -184,12 +186,17 @@ function render() {
   }
   byTime.className = state.view === 'time' ? 'on' : ''; byCourse.className = state.view === 'course' ? 'on' : '';
 
-  srcStatus.innerHTML = DATA.sources.map((s) => {
-    if (s.linkOnly) return `<div class="item"><a href="${esc(s.bookUrl)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a><span class="sub">${esc(s.note)}</span></div>`;
-    if (s.ok) return `<div class="item"><span>${esc(s.name)}</span><span class="ok">✓ ${ago(s.lastSuccess)}</span></div>`;
-    return `<div class="item"><a href="${esc(s.bookUrl)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>
-      <span class="bad" title="${esc(s.error)}">⚠ couldn't check${s.lastSuccess ? `; showing results from ${ago(s.lastSuccess)}` : ''}</span></div>`;
-  }).join('');
+  const link = (s) => `<a href="${esc(s.bookUrl)}" target="_blank" rel="noopener">${esc(s.name)} ↗</a>`;
+  const ok = DATA.sources.filter((s) => !s.linkOnly && s.ok);
+  const bad = DATA.sources.filter((s) => !s.linkOnly && !s.ok);
+  const manual = DATA.sources.filter((s) => s.linkOnly);
+  srcStatus.innerHTML =
+    `<details${matchMedia('(max-width: 800px)').matches ? '' : ' open'}><summary class="sub">✓ ${ok.length} checked automatically</summary>` +
+      ok.map((s) => `<div class="item"><span>${esc(s.name)}</span><span class="ok">${ago(s.lastSuccess)}</span></div>`).join('') + `</details>` +
+    (bad.length ? `<details open><summary class="sub">⚠ ${bad.length} couldn't be checked: tap to open</summary>` +
+      bad.map((s) => `<div class="item">${link(s)}<span class="bad" title="${esc(s.error)}">${s.lastSuccess ? `showing results from ${ago(s.lastSuccess)}` : 'blocked by site'}</span></div>`).join('') + `</details>` : '') +
+    (manual.length ? `<details><summary class="sub">${manual.length} more courses to check yourself</summary>` +
+      manual.map((s) => `<div class="item">${link(s)}<span class="sub">${esc(s.note || '')}</span></div>`).join('') + `</details>` : '');
 }
 
 document.getElementById('courses').onchange = (e) => { const n = e.target.dataset.c;

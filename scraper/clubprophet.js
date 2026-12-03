@@ -2,9 +2,7 @@
 // Opens the public search page like a visitor, clicks each calendar day, and reads the cards.
 // If the site's bot check doesn't let the page load, we report the source as unavailable
 // rather than trying to get around it.
-import { USER_AGENT, sleep } from './common.js';
-
-export class BlockedError extends Error {}
+import { USER_AGENT, sleep, BlockedError, failIfBotCheck } from './common.js';
 
 async function waitForSheet(page, isoDate, timeout = 60000) {
   // The search page is up once its calendar renders. A Cloudflare check page has no calendar.
@@ -119,10 +117,13 @@ export async function scrapeClubProphet(browser, site, dates) {
   const errors = [];
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await sleep(3000);
+    await failIfBotCheck(page);
     await waitForSheet(page, dates[0]);
-    for (const [i, date] of dates.entries()) {
+    for (const date of dates) {
       try {
-        if (i > 0) {
+        const showing = await page.$eval('time[datetime]', (t) => t.getAttribute('datetime').slice(0, 10)).catch(() => null);
+        if (showing !== date) {
           if (!(await clickDay(page, date))) break; // past the booking window
           await waitForSheet(page, date, 30000);
         }
