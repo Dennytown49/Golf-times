@@ -6,6 +6,6 @@
     "scrape": "node scraper/scrape.js"
   },
   "dependencies": {
-    "playwright": "^1.63.0"
+    "playwright": "1.63.0"
   }
 }
